@@ -1,0 +1,93 @@
+version: '3'
+services:
+  # OpenTelemetry Collector
+  otel-collector:
+    image: otel/opentelemetry-collector-contrib
+    volumes:
+      - ./otel-collector/config.yaml:/etc/otel/config.yaml
+      - ./_logs/otel-collector:/log/otel
+    command: --config /etc/otel/config.yaml
+    environment:
+      JAEGER_EXPORTER_ENDPOINT: "http://jaeger:4317"
+      LOKI_EXPORTER_ENDPOINT: "http://loki:3100/loki/api/v1/push"
+      ZIPKIN_EXPORTER_ENDPOINT: "http://zipkin:9411/api/v2/spans"
+      TEMPO_EXPORTER_ENDPOINT: "http://tempo:4317"
+      MIMIR_EXPORTER_ENDPOINT: "http://mimir:9009/api/v1/push"
+      PROMETHEUS_EXPORTER_ENDPOINT: "0.0.0.0:8889"
+    ports:
+      - "8888:8888"   # Prometheus metrics exposed by the collector
+      - "8889:8889"   # Prometheus metrics exporter (scrape endpoint)
+      - "13133:13133" # health_check extension
+      - "9001:4317"   # OTLP gRPC receiver
+      - "9002:4318"   # OTLP http receiver
+      - "55679:55679"   # zpages
+      - "55678:55678"   # zpages
+    depends_on:
+      - jaeger
+      - prometheus
+      - loki
+      - zipkin
+
+  tempo:
+    image: grafana/tempo
+    command: [ "-config.file=/etc/tempo.yaml" ]
+    volumes:
+      - ./tempo/tempo.yaml:/etc/tempo.yaml
+      - ./_storage/tempo:/tmp/tempo
+    ports:
+      - "14268:14268"  # jaeger ingest
+      - "3200:3200"   # tempo
+      - "9095:9095" # tempo grpc
+      - "4318:4318"  # otlp http
+
+  jaeger:
+    image: jaegertracing/all-in-one
+    ports:
+      - "4317:4317" # accept OpenTelemetry Protocol (OTLP) over gRPC, if enabled
+      - "16686:16686" # Jaeger Web UI
+
+  prometheus:
+    image: prom/prometheus
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - 9090:9090
+    depends_on:
+      - mimir  
+  
+  loki:
+    image: grafana/loki
+    command: -config.file=/etc/loki/local-config.yaml
+    ports:
+      - "3100:3100"
+
+  zipkin:
+    image: openzipkin/zipkin
+    ports:
+      - 9411:9411
+
+  mimir:
+    image: grafana/mimir
+    command: --config.file=/etc/mimir/config.yaml
+    volumes:
+      - ./mimir/config.yaml:/etc/mimir/config.yaml
+    ports:
+      - 9009:9009
+
+  grafana:
+    image: grafana/grafana
+    volumes:
+      - ./grafana/datasources.yml:/etc/grafana/provisioning/datasources/datasources.yml
+    environment:
+      PROMETHEUS_DATASOURCE_URL: "http://prometheus:9090"
+      MIMIR_DATASOURCE_URL: "http://mimir:9009/prometheus"
+      LOKI_DATASOURCE_URL: "http://loki:3100"
+      JAEGER_DATASOURCE_URL: "http://jaeger:16686"
+      TEMPO_DATASOURCE_URL: "http://tempo:3200"
+      ZIPKIN_DATASOURCE_URL: "http://zipkin:9411"
+    ports:
+      - 3000:3000
+    depends_on:
+      - prometheus
+      - loki
+      - jaeger
