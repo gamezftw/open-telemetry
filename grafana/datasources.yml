@@ -1,17 +1,12 @@
 apiVersion: 1
 
 datasources:
-  - name: Prometheus
-    uid: prom
-    type: prometheus
-    access: proxy
-    url: "${PROMETHEUS_DATASOURCE_URL}"
-
-  - name: MimirPrometheus
-    uid: mimir_prometheus
+  - name: Mimir
+    uid: mimir
     type: prometheus
     access: proxy
     url: "${MIMIR_DATASOURCE_URL}"
+    isDefault: true
 
   - name: Loki
     uid: loki
@@ -19,17 +14,6 @@ datasources:
     access: proxy
     url: "${LOKI_DATASOURCE_URL}"
 
-  - name: Jaeger
-    type: jaeger
-    uid: jaeger
-    access: proxy
-    url: "${JAEGER_DATASOURCE_URL}"
-    jsonData:
-      tracesToLogsV2:
-        datasourceUid: 'loki'
-        customQuery: true
-        query: '{job=~".+"} |="$${__span.traceId}"'
-  
   - name: Tempo
     type: tempo
     uid: tempo
@@ -41,14 +25,5 @@ datasources:
         datasourceUid: 'loki'
         customQuery: true
         query: '{job=~".+"} |="$${__span.traceId}"'
-
-  - name: Zipkin
-    type: zipkin
-    uid: EbPG8fYoz
-    url: "${ZIPKIN_DATASOURCE_URL}"
-    access: proxy
-    jsonData:
-      tracesToLogsV2:
-        datasourceUid: 'loki'
-        customQuery: true
-        query: '{job=~".+"} |="$${__span.traceId}"'
+      tracesToMetrics:
+        datasourceUid: 'mimir'

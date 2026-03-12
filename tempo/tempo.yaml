@@ -2,42 +2,39 @@ server:
   http_listen_port: 3200
 
 distributor:
-  receivers:                           # this configuration will listen on all ports and protocols that tempo is capable of.
-    jaeger:                            # the receives all come from the OpenTelemetry collector.  more configuration information can
-      protocols:                       # be found there: https://github.com/open-telemetry/opentelemetry-collector/tree/main/receiver
-        thrift_http:                   #
-        grpc:                          # for a production deployment you should only enable the receivers you need!
+  receivers:
+    jaeger:
+      protocols:
+        thrift_http:
+        grpc:
         thrift_binary:
         thrift_compact:
     zipkin:
     otlp:
       protocols:
         http:
+          endpoint: "0.0.0.0:4318"
         grpc:
-    opencensus:
+          endpoint: "0.0.0.0:4317"
 
 ingester:
-  # Lifecycler is responsible for managing the lifecycle of entries in the ring.
-  # For a complete list of config options check the lifecycler section under the ingester config at the following link -
-  # https://cortexmetrics.io/docs/configuration/configuration-file/#ingester_config
   lifecycler:
       ring:
-          # number of replicas of each span to make while pushing to the backend
-          replication_factor: 3
+          replication_factor: 1
 
 compactor:
   ring:
     kvstore:
   compaction:
-    compaction_window: 1h              # blocks in this time window will be compacted together
+    compaction_window: 1h
 
 storage:
   trace:
-    backend: local                     # backend configuration to use
+    backend: local
     wal:
-      path: /tmp/tempo/wal             # where to store the the wal locally
+      path: /tmp/tempo/wal
     local:
       path: /tmp/tempo/blocks
     pool:
-      max_workers: 100                 # worker pool determines the number of parallel requests to the object store backend
+      max_workers: 100
       queue_depth: 10000

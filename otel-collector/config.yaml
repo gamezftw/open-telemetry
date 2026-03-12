@@ -7,81 +7,61 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 512
+    spike_limit_mib: 128
   batch:
 
 exporters:
-  logging:
-    # verbosity: detailed
   file/traces:
     path: /log/otel/traces.log
   file/metrics:
     path: /log/otel/metrics.log
   file/logs:
-    path: /log/otel/logs.log  
-  prometheus:
-    endpoint: "${PROMETHEUS_EXPORTER_ENDPOINT}"
-  loki:
-    endpoint: "${LOKI_EXPORTER_ENDPOINT}"
-    tls:
-      insecure: true
-  zipkin:
-    endpoint: "${ZIPKIN_EXPORTER_ENDPOINT}"
-    format: proto
-  otlp/jaeger:
-    endpoint: "${JAEGER_EXPORTER_ENDPOINT}"
-    tls:
-      insecure: true
+    path: /log/otel/logs.log
   otlp/tempo:
     endpoint: "${TEMPO_EXPORTER_ENDPOINT}"
     tls:
       insecure: true
+  otlphttp/loki:
+    endpoint: "${LOKI_EXPORTER_ENDPOINT}"
+    tls:
+      insecure: true
   prometheusremotewrite/mimir:
-    endpoint: "${MIMIR_EXPORTER_ENDPOINT}"  
+    endpoint: "${MIMIR_EXPORTER_ENDPOINT}"
   # debug:
   #   verbosity: basic
   #   sampling_initial: 5
   #   sampling_thereafter: 200
-  #   use_internal_logger: true
+
+extensions:
+  health_check:
 
 service:
+  extensions: [health_check]
   pipelines:
     traces:
       receivers:
         - otlp
-      processors: [batch]
+      processors: [memory_limiter, batch]
       exporters:
-        - logging 
         - file/traces
-        - zipkin
-        - otlp/jaeger
         - otlp/tempo
         # - debug
     metrics:
       receivers:
         - otlp
-      processors: [batch]
+      processors: [memory_limiter, batch]
       exporters:
-        - logging
         - file/metrics
-        - prometheus
         - prometheusremotewrite/mimir
         # - debug
     logs:
       receivers:
         - otlp
-      processors: [batch]
+      processors: [memory_limiter, batch]
       exporters:
-        - logging
         - file/logs
-        - loki
+        - otlphttp/loki
         # - debug
-  # telemetry:
-  #   logs:
-  #     level: INFO
-  # extensions:
-  #   - zpages
-
-
-# extensions:
-#   zpages:
-#     endpoint: 0.0.0.0:55679
